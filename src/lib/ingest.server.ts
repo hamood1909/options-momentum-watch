@@ -2,6 +2,7 @@
 // from getProvider(); until then the job writes nothing, so no made-up numbers
 // can ever be stored as real data.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { alpacaProvider } from "./alpaca.server";
 import { LAST_SLOT, sessionClock, type Signal } from "./momentum";
 
 export type HourFlow = { symbol: string; calls: number; puts: number };
@@ -13,10 +14,15 @@ export interface OptionsFlowProvider {
   fetchHour(args: { symbols: string[]; sessionDate: string; hourSlot: number }): Promise<HourFlow[]>;
 }
 
-/** Register the real options data provider here once its key is added. */
+/** Active only when both Alpaca keys are saved as server secrets. */
 export function getProvider(): OptionsFlowProvider | null {
-  return null;
+  const keyId = process.env["ALPACA_API_KEY_ID"];
+  const secret = process.env["ALPACA_API_SECRET_KEY"];
+  return keyId && secret ? alpacaProvider(keyId, secret) : null;
 }
+
+/** The free data is about 15 minutes late, so an hour counts as finished a bit later. */
+const DATA_DELAY_MS = 16 * 60_000;
 
 export type IngestResult = { status: "no_source" | "outside_session" | "ok" | "error"; rows: number };
 
@@ -24,7 +30,7 @@ export async function runIngest(now: Date): Promise<IngestResult> {
   const provider = getProvider();
   if (!provider) return { status: "no_source", rows: 0 };
 
-  const clock = sessionClock(now);
+  const clock = sessionClock(new Date(now.getTime() - DATA_DELAY_MS));
   if (!clock.isTradingDay || clock.completedSlot === null) return { status: "outside_session", rows: 0 };
   const { sessionDate, completedSlot: hourSlot } = clock;
 
