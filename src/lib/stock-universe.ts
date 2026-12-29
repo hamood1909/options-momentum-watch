@@ -3,6 +3,7 @@
  * New symbols are inserted into the existing stocks table by the scheduled ingest.
  */
 export const STOCK_UNIVERSE = [
+  { symbol: "SPCX", name: "Space Exploration Technologies Corp.", name_ar: "سبيس إكس" },
   { symbol: "AAPL", name: "Apple Inc.", name_ar: "أبل" },
   { symbol: "MSFT", name: "Microsoft Corporation", name_ar: "مايكروسوفت" },
   { symbol: "NVDA", name: "NVIDIA Corporation", name_ar: "إنفيديا" },
