@@ -155,7 +155,7 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
         dominancePct: dailyPeaks.has(`${date}:${symbol}`)
           ? 50 + (dailyPeaks.get(`${date}:${symbol}`)?.strength ?? 0) * 50
           : Number(t?.dominance_pct ?? 0),
-        signal: (dailyPeaks.get(`${date}:${symbol}`)?.signal ?? t?.signal ?? null) as Signal | null,
+        signal: (dailyPeaks.get(`${date}:${symbol}`)?.signal ?? null) as Signal | null,
         daily: (dailyPeaks.get(`${date}:${symbol}`)?.signal ?? null) as Signal | null,
         hoursReported: t?.hours_reported ?? 0,
         isDemo: t?.is_demo ?? false,
