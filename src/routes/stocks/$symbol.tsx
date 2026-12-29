@@ -45,7 +45,7 @@ export const Route = createFileRoute("/stocks/$symbol")({
     const symbol = params.symbol.toUpperCase();
     const title = `${symbol} — زخم عقود الخيارات | مراقب السوق`;
     const description = loaderData
-      ? `سجل زخم عقود CALL و PUT لسهم ${loaderData.stock.nameAr ?? loaderData.stock.name} (${symbol}) خلال ساعات التداول والأيام السابقة.`
+      ? `سجل زخم عقود CALL و PUT لسهم ${loaderData.stock.nameAr ?? loaderData.stock.name} (${symbol}) مع أقوى إشارة زخم يومية والأيام السابقة.`
       : "تفاصيل زخم عقود الخيارات للسهم.";
     return {
       meta: [
@@ -161,7 +161,7 @@ function StockPage() {
 
           <section className="rounded-2xl border bg-card p-4 sm:p-6">
             <h2 className="text-lg font-semibold">الأيام السابقة</h2>
-            <p className="mt-1 text-xs text-muted-foreground">اختر يوماً لعرض ساعاته</p>
+            <p className="mt-1 text-xs text-muted-foreground">اختر يوماً لمراجعة أقوى زخم ظهر فيه</p>
             <ul className="mt-4 space-y-2">
               {days.map((d) => (
                 <li key={d.date}>
