@@ -91,13 +91,17 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
       .select("symbol, session_date, signal")
       .in("session_date", recentDates)
       .in("symbol", symbols),
-    db
-      .from("hourly_momentum")
-      .select("symbol, session_date, call_contracts, put_contracts, signal, hour_slot")
-      .in("session_date", recentDates)
-      .in("symbol", symbols)
-      .order("hour_slot", { ascending: true })
-      .limit(symbols.length * 42),
+    Promise.all(
+      recentDates.map((sessionDate) =>
+        db
+          .from("hourly_momentum")
+          .select("symbol, session_date, call_contracts, put_contracts, signal, hour_slot")
+          .eq("session_date", sessionDate)
+          .in("symbol", symbols)
+          .order("hour_slot", { ascending: true })
+          .limit(symbols.length * 7),
+      ),
+    ),
   ]);
 
   const stocks = new Map(rows(stocksRes).map((s) => [s.symbol, s]));
@@ -107,7 +111,7 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
     rows(recentTotalsRes).map((t) => [`${t.session_date}:${t.symbol}`, t]),
   );
   const dailyPeaks = new Map<string, { signal: Signal | null; strength: number }>();
-  for (const h of rows(recentHourlyRes)) {
+  for (const h of recentHourlyRes.flatMap((result) => rows(result))) {
     const total = (h.call_contracts ?? 0) + (h.put_contracts ?? 0);
     if (total <= 0) continue;
     const strength = Math.abs((h.call_contracts ?? 0) - (h.put_contracts ?? 0)) / total;
