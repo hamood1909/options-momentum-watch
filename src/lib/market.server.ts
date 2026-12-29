@@ -67,7 +67,7 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
       .limit(6),
   );
   const recentDates = recentDateRows.flatMap((d) => (d.session_date ? [d.session_date] : []));
-  const [stocksRes, totalsRes, hourlyRes, recentTotalsRes, recentDailyRes] = await Promise.all([
+  const [stocksRes, totalsRes, hourlyRes, recentTotalsRes, recentDailyRes, recentHourlyRes] = await Promise.all([
     db.from("stocks").select("symbol, name, name_ar").in("symbol", symbols),
     db
       .from("session_totals")
@@ -91,6 +91,13 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
       .select("symbol, session_date, signal")
       .in("session_date", recentDates)
       .in("symbol", symbols),
+    db
+      .from("hourly_momentum")
+      .select("symbol, session_date, call_contracts, put_contracts, signal, hour_slot")
+      .in("session_date", recentDates)
+      .in("symbol", symbols)
+      .order("hour_slot", { ascending: true })
+      .limit(symbols.length * 42),
   ]);
 
   const stocks = new Map(rows(stocksRes).map((s) => [s.symbol, s]));
@@ -99,6 +106,17 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
   const allTotals = new Map(
     rows(recentTotalsRes).map((t) => [`${t.session_date}:${t.symbol}`, t]),
   );
+  const dailyPeaks = new Map<string, { signal: Signal | null; strength: number }>();
+  for (const h of rows(recentHourlyRes)) {
+    const total = (h.call_contracts ?? 0) + (h.put_contracts ?? 0);
+    if (total <= 0) continue;
+    const strength = Math.abs((h.call_contracts ?? 0) - (h.put_contracts ?? 0)) / total;
+    const key = `${h.session_date}:${h.symbol}`;
+    const current = dailyPeaks.get(key);
+    if (!current || strength > current.strength) {
+      dailyPeaks.set(key, { signal: h.signal as Signal | null, strength });
+    }
+  }
   const hours = new Map<string, HourPoint[]>();
   for (const h of rows(hourlyRes)) {
     const list = hours.get(h.symbol) ?? [];
@@ -118,9 +136,9 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
     const recentDays: RecentDay[] = recentDates.map((sessionDate) => {
       const total = allTotals.get(`${sessionDate}:${symbol}`);
       const signal =
-        sessionDate === date
-          ? ((total?.signal ?? null) as Signal | null)
-          : ((daily.get(`${sessionDate}:${symbol}`) ?? total?.signal ?? null) as Signal | null);
+        (dailyPeaks.get(`${sessionDate}:${symbol}`)?.signal ??
+          (sessionDate === date ? total?.signal : daily.get(`${sessionDate}:${symbol}`) ?? total?.signal) ??
+          null) as Signal | null;
       return { date: sessionDate, signal, isDemo: total?.is_demo ?? false };
     });
     return [
@@ -131,8 +149,8 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
         calls: t?.call_contracts ?? 0,
         puts: t?.put_contracts ?? 0,
         dominancePct: Number(t?.dominance_pct ?? 0),
-        signal: (t?.signal ?? null) as Signal | null,
-        daily: (daily.get(`${date}:${symbol}`) ?? null) as Signal | null,
+        signal: (dailyPeaks.get(`${date}:${symbol}`)?.signal ?? t?.signal ?? null) as Signal | null,
+        daily: (dailyPeaks.get(`${date}:${symbol}`)?.signal ?? null) as Signal | null,
         hoursReported: t?.hours_reported ?? 0,
         isDemo: t?.is_demo ?? false,
         hours: hours.get(symbol) ?? [],
