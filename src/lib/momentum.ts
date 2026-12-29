@@ -10,6 +10,12 @@ export type HourPoint = {
   signal: Signal | null;
 };
 
+export type RecentDay = {
+  date: string;
+  signal: Signal | null;
+  isDemo: boolean;
+};
+
 export type StockSnapshot = {
   symbol: string;
   name: string;
@@ -24,6 +30,8 @@ export type StockSnapshot = {
   hoursReported: number;
   isDemo: boolean;
   hours: HourPoint[];
+  /** Current session plus the five previous sessions, newest first. */
+  recentDays: RecentDay[];
 };
 
 export type SessionDay = { date: string; isDemo: boolean };
