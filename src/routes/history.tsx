@@ -5,7 +5,7 @@ import { DemoNotice, EmptyData, SignalLegend } from "@/components/market/Notices
 import { SignalBadge } from "@/components/market/SignalBadge";
 import { Button } from "@/components/ui/button";
 import { getHistory } from "@/lib/market.functions";
-import { formatSessionDate, HOUR_SLOTS } from "@/lib/momentum";
+import { formatSessionDate } from "@/lib/momentum";
 import { cn } from "@/lib/utils";
 
 const historyQuery = (date: string | undefined) =>
@@ -61,8 +61,7 @@ function HistoryError({ reset }: ErrorComponentProps) {
   );
 }
 
-const rowGrid =
-  "grid grid-cols-[minmax(0,1fr)_repeat(7,1.75rem)_2.5rem] items-center gap-1 sm:grid-cols-[minmax(0,1fr)_repeat(7,2.5rem)_4rem] sm:gap-2";
+const rowGrid = "grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-3";
 
 function HistoryPage() {
   const { date: requested } = Route.useSearch();
@@ -74,7 +73,7 @@ function HistoryPage() {
       <header>
         <h1 className="text-3xl font-bold tracking-tight">السجل التاريخي</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          زخم كل ساعة والإشارة اليومية لكل سهم. اختر يوماً للمراجعة.
+          أقوى إشارة زخم ظهرت لكل سهم خلال الجلسة. اختر يوماً للمراجعة.
         </p>
       </header>
 
@@ -111,16 +110,10 @@ function HistoryPage() {
             <h2 className="px-1 text-lg font-semibold">جلسة {formatSessionDate(data.date)}</h2>
             <div className={cn(rowGrid, "mt-4 border-b px-1 pb-2 text-muted-foreground")}>
               <span className="text-xs">السهم</span>
-              {HOUR_SLOTS.map((s) => (
-                <span key={s.slot} className="num text-center text-[9px] sm:text-[11px]">
-                  {s.label}
-                </span>
-              ))}
-              <span className="text-center text-[10px] sm:text-xs">اليومية</span>
+              <span className="text-center text-xs">أقوى زخم</span>
             </div>
             <ul className="divide-y">
               {data.stocks.map((s) => {
-                const bySlot = new Map(s.hours.map((h) => [h.slot, h.signal]));
                 return (
                   <li key={s.symbol} className={cn(rowGrid, "px-1 py-2.5")}>
                     <Link
@@ -134,12 +127,7 @@ function HistoryPage() {
                         {s.nameAr ?? s.name}
                       </span>
                     </Link>
-                    {HOUR_SLOTS.map((slot) => (
-                      <span key={slot.slot} className="flex justify-center">
-                        <SignalBadge signal={bySlot.get(slot.slot) ?? null} size="sm" />
-                      </span>
-                    ))}
-                    <span className="flex justify-center border-r pr-1 sm:pr-2">
+                    <span className="flex justify-center">
                       <SignalBadge signal={s.daily} size="sm" className="sm:size-9 sm:text-base" />
                     </span>
                   </li>
