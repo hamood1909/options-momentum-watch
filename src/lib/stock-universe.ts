@@ -43,7 +43,7 @@ export const STOCK_UNIVERSE = [
   { symbol: "ABNB", name: "Airbnb, Inc.", name_ar: "إير بي إن بي" },
   { symbol: "DASH", name: "DoorDash, Inc.", name_ar: "دورداش" },
   { symbol: "RBLX", name: "Roblox Corporation", name_ar: "روبلوكس" },
-  { symbol: "HOOD", name: "Robinhood Markets, Inc.", name_ar: "روبنhood" },
+  { symbol: "HOOD", name: "Robinhood Markets, Inc.", name_ar: "روبن هود" },
   { symbol: "SOFI", name: "SoFi Technologies, Inc.", name_ar: "سوفي" },
   { symbol: "XYZ", name: "Block, Inc.", name_ar: "بلوك" },
   { symbol: "PYPL", name: "PayPal Holdings, Inc.", name_ar: "باي بال" },
