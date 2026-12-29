@@ -81,20 +81,16 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
       .in("symbol", symbols)
       .order("hour_slot", { ascending: true })
       .limit(symbols.length * 7),
-    recentDates.length
-      ? db
-          .from("session_totals")
-          .select("symbol, session_date, signal, is_demo")
-          .in("session_date", recentDates)
-          .in("symbol", symbols)
-      : Promise.resolve({ data: [], error: null }),
-    recentDates.length
-      ? db
-          .from("daily_signals")
-          .select("symbol, session_date, signal")
-          .in("session_date", recentDates)
-          .in("symbol", symbols)
-      : Promise.resolve({ data: [], error: null }),
+    db
+      .from("session_totals")
+      .select("symbol, session_date, signal, is_demo")
+      .in("session_date", recentDates)
+      .in("symbol", symbols),
+    db
+      .from("daily_signals")
+      .select("symbol, session_date, signal")
+      .in("session_date", recentDates)
+      .in("symbol", symbols),
   ]);
 
   const stocks = new Map(rows(stocksRes).map((s) => [s.symbol, s]));
