@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
-import { dailySummary, SIGNAL_META, type StockSnapshot } from "@/lib/momentum";
+import { dailySummary, formatSessionDate, SIGNAL_META, type StockSnapshot } from "@/lib/momentum";
 import { FlowBar } from "./FlowBar";
-import { HourStrip } from "./HourStrip";
 import { SignalBadge } from "./SignalBadge";
 
 export function StockCard({ stock, rank }: { stock: StockSnapshot; rank?: number }) {
@@ -37,12 +36,29 @@ export function StockCard({ stock, rank }: { stock: StockSnapshot; rank?: number
         </div>
       </div>
 
-      <div className="mt-4">
-        <FlowBar calls={stock.calls} puts={stock.puts} />
+      <div className="mt-3">
+        <p className="mb-2 text-[11px] text-muted-foreground">إشارات آخر 6 جلسات · الأحدث أولاً</p>
+        <ol className="grid grid-cols-6 gap-1" aria-label="إشارات اليوم والخمسة أيام السابقة">
+          {stock.recentDays.map((day) => (
+            <li key={day.date} className="flex min-w-0 flex-col items-center gap-1">
+              <span className="num text-[10px] text-muted-foreground">
+                {formatSessionDate(day.date, true)}
+              </span>
+              <SignalBadge signal={day.signal} size="sm" />
+              {day.isDemo && <span className="text-[9px] text-muted-foreground">تجريبي</span>}
+            </li>
+          ))}
+          {Array.from({ length: Math.max(0, 6 - stock.recentDays.length) }, (_, i) => (
+            <li key={`empty-${i}`} className="flex flex-col items-center gap-1">
+              <span className="text-[10px] text-muted-foreground">—</span>
+              <SignalBadge signal={null} size="sm" />
+            </li>
+          ))}
+        </ol>
       </div>
 
       <div className="mt-4">
-        <HourStrip hours={stock.hours} />
+        <FlowBar calls={stock.calls} puts={stock.puts} />
       </div>
 
       <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">
