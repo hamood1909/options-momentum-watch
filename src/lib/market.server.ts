@@ -259,7 +259,7 @@ export async function fetchStockDetail(
   );
   const stock = stockRows[0];
   if (!stock) return null;
-  const [totalsRes, dailyRes] = await Promise.all([
+  const [totalsRes, dailyRes, hourlyRes] = await Promise.all([
     db
       .from("session_totals")
       .select("session_date, call_contracts, put_contracts, is_demo")
@@ -272,8 +272,25 @@ export async function fetchStockDetail(
       .eq("symbol", symbol)
       .order("session_date", { ascending: false })
       .limit(60),
+    db
+      .from("hourly_momentum")
+      .select("session_date, call_contracts, put_contracts, signal, hour_slot")
+      .eq("symbol", symbol)
+      .order("session_date", { ascending: false })
+      .order("hour_slot", { ascending: true })
+      .limit(420),
   ]);
   const issued = new Map(rows(dailyRes).map((d) => [d.session_date, d.signal]));
+  const historyPeaks = new Map<string, { signal: Signal | null; strength: number }>();
+  for (const h of rows(hourlyRes)) {
+    const total = (h.call_contracts ?? 0) + (h.put_contracts ?? 0);
+    if (total <= 0) continue;
+    const strength = Math.abs((h.call_contracts ?? 0) - (h.put_contracts ?? 0)) / total;
+    const current = historyPeaks.get(h.session_date);
+    if (!current || strength > current.strength) {
+      historyPeaks.set(h.session_date, { signal: h.signal as Signal | null, strength });
+    }
+  }
   const days: HistoryDay[] = rows(totalsRes).flatMap((t) =>
     t.session_date
       ? [
@@ -281,7 +298,7 @@ export async function fetchStockDetail(
             date: t.session_date,
             calls: t.call_contracts ?? 0,
             puts: t.put_contracts ?? 0,
-            daily: (issued.get(t.session_date) ?? null) as Signal | null,
+            daily: (historyPeaks.get(t.session_date)?.signal ?? issued.get(t.session_date) ?? null) as Signal | null,
             isDemo: t.is_demo ?? false,
           },
         ]
