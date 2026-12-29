@@ -87,6 +87,48 @@ export type Database = {
           },
         ]
       }
+      daily_momentum: {
+        Row: {
+          call_contracts: number
+          is_demo: boolean
+          put_contracts: number
+          session_date: string
+          signal: Database["public"]["Enums"]["momentum_signal"] | null
+          source: string
+          symbol: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          call_contracts?: number
+          is_demo?: boolean
+          put_contracts?: number
+          session_date: string
+          signal?: never
+          source?: string
+          symbol: string
+          updated_at?: string
+        }
+        Update: {
+          call_contracts?: number
+          is_demo?: boolean
+          put_contracts?: number
+          session_date?: string
+          signal?: never
+          source?: string
+          symbol?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_momentum_symbol_fkey"
+            columns: ["symbol"]
+            isOneToOne: false
+            referencedRelation: "stocks"
+            referencedColumns: ["symbol"]
+          },
+        ]
+      }
       daily_signals: {
         Row: {
           call_contracts: number
@@ -260,6 +302,15 @@ export type Database = {
       }
     }
     Views: {
+      daily_session_dates: {
+        Row: {
+          is_demo: boolean | null
+          session_date: string | null
+          stocks_count: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       session_dates: {
         Row: {
           is_demo: boolean | null
