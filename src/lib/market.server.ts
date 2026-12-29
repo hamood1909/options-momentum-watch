@@ -152,7 +152,9 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
         nameAr: stock.name_ar,
         calls: t?.call_contracts ?? 0,
         puts: t?.put_contracts ?? 0,
-        dominancePct: Number(t?.dominance_pct ?? 0),
+        dominancePct: dailyPeaks.has(`${date}:${symbol}`)
+          ? 50 + (dailyPeaks.get(`${date}:${symbol}`)?.strength ?? 0) * 50
+          : Number(t?.dominance_pct ?? 0),
         signal: (dailyPeaks.get(`${date}:${symbol}`)?.signal ?? t?.signal ?? null) as Signal | null,
         daily: (dailyPeaks.get(`${date}:${symbol}`)?.signal ?? null) as Signal | null,
         hoursReported: t?.hours_reported ?? 0,
