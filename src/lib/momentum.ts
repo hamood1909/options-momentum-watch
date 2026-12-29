@@ -23,9 +23,9 @@ export type StockSnapshot = {
   calls: number;
   puts: number;
   dominancePct: number;
-  /** Running signal from the session totals so far. */
+  /** Strongest single-hour signal observed so far in the current session. */
   signal: Signal | null;
-  /** The single daily signal, present only once the session has closed. */
+  /** Strongest signal observed during the session; available while the market is open. */
   daily: Signal | null;
   hoursReported: number;
   isDemo: boolean;
