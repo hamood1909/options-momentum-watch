@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { dailySummary, formatSessionDate, SIGNAL_META, type StockSnapshot } from "@/lib/momentum";
+import { dailySummary, formatSessionDate, type StockSnapshot } from "@/lib/momentum";
 import { FlowBar } from "./FlowBar";
 import { SignalBadge } from "./SignalBadge";
 
@@ -64,13 +64,11 @@ export function StockCard({ stock, rank }: { stock: StockSnapshot; rank?: number
       <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">
         {stock.daily ? (
           <>
-            الإشارة اليومية:{" "}
+            أقوى زخم اليوم:{" "}
             <span className="font-semibold text-foreground">{dailySummary(stock.daily)}</span>
           </>
-        ) : stock.signal ? (
-          <>الجلسة مفتوحة — {SIGNAL_META[stock.signal].label} حتى الآن</>
         ) : (
-          <>لا توجد بيانات لهذه الجلسة</>
+          <>لم تظهر إشارة زخم واضحة اليوم</>
         )}
       </p>
     </Link>
