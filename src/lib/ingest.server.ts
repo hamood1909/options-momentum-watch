@@ -36,6 +36,20 @@ export async function runIngest(now: Date): Promise<IngestResult> {
   const { sessionDate, completedSlot: hourSlot } = clock;
 
   try {
+    // A 15-minute scheduler may invoke this endpoint more than once per slot.
+    // Skip slots already completed successfully to avoid duplicate Alpaca requests.
+    const { data: priorRun, error: priorRunError } = await supabaseAdmin
+      .from("ingest_runs")
+      .select("id")
+      .eq("session_date", sessionDate)
+      .eq("hour_slot", hourSlot)
+      .eq("source", provider.id)
+      .eq("status", "ok")
+      .limit(1)
+      .maybeSingle();
+    if (priorRunError) throw new Error(priorRunError.message);
+    if (priorRun) return { status: "ok", rows: 0 };
+
     // Keep the tracked universe complete without requiring a schema migration.
     const { error: universeError } = await supabaseAdmin
       .from("stocks")
