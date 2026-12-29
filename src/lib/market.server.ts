@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
-import type { HourPoint, SessionDay, Signal, StockSnapshot } from "./momentum";
+import type { HourPoint, RecentDay, SessionDay, Signal, StockSnapshot } from "./momentum";
 
 type Db = SupabaseClient<Database>;
 
@@ -57,7 +57,17 @@ async function listSessionDays(db: Db): Promise<SessionDay[]> {
 
 async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<StockSnapshot[]> {
   if (symbols.length === 0) return [];
-  const [stocksRes, totalsRes, hourlyRes, dailyRes] = await Promise.all([
+
+  const recentDateRows = rows(
+    await db
+      .from("session_dates")
+      .select("session_date")
+      .lte("session_date", date)
+      .order("session_date", { ascending: false })
+      .limit(6),
+  );
+  const recentDates = recentDateRows.flatMap((d) => (d.session_date ? [d.session_date] : []));
+  const [stocksRes, totalsRes, hourlyRes, recentTotalsRes, recentDailyRes] = await Promise.all([
     db.from("stocks").select("symbol, name, name_ar").in("symbol", symbols),
     db
       .from("session_totals")
@@ -71,11 +81,28 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
       .in("symbol", symbols)
       .order("hour_slot", { ascending: true })
       .limit(symbols.length * 7),
-    db.from("daily_signals").select("symbol, signal").eq("session_date", date).in("symbol", symbols),
+    recentDates.length
+      ? db
+          .from("session_totals")
+          .select("symbol, session_date, signal, is_demo")
+          .in("session_date", recentDates)
+          .in("symbol", symbols)
+      : Promise.resolve({ data: [], error: null }),
+    recentDates.length
+      ? db
+          .from("daily_signals")
+          .select("symbol, session_date, signal")
+          .in("session_date", recentDates)
+          .in("symbol", symbols)
+      : Promise.resolve({ data: [], error: null }),
   ]);
+
   const stocks = new Map(rows(stocksRes).map((s) => [s.symbol, s]));
   const totals = new Map(rows(totalsRes).map((t) => [t.symbol, t]));
-  const daily = new Map(rows(dailyRes).map((d) => [d.symbol, d.signal]));
+  const daily = new Map(rows(recentDailyRes).map((d) => [`${d.session_date}:${d.symbol}`, d.signal]));
+  const allTotals = new Map(
+    rows(recentTotalsRes).map((t) => [`${t.session_date}:${t.symbol}`, t]),
+  );
   const hours = new Map<string, HourPoint[]>();
   for (const h of rows(hourlyRes)) {
     const list = hours.get(h.symbol) ?? [];
@@ -87,10 +114,19 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
     });
     hours.set(h.symbol, list);
   }
+
   return symbols.flatMap((symbol) => {
     const stock = stocks.get(symbol);
     if (!stock) return [];
     const t = totals.get(symbol);
+    const recentDays: RecentDay[] = recentDates.map((sessionDate) => {
+      const total = allTotals.get(`${sessionDate}:${symbol}`);
+      const signal =
+        sessionDate === date
+          ? ((total?.signal ?? null) as Signal | null)
+          : ((daily.get(`${sessionDate}:${symbol}`) ?? total?.signal ?? null) as Signal | null);
+      return { date: sessionDate, signal, isDemo: total?.is_demo ?? false };
+    });
     return [
       {
         symbol,
@@ -100,10 +136,11 @@ async function buildSnapshots(db: Db, date: string, symbols: string[]): Promise<
         puts: t?.put_contracts ?? 0,
         dominancePct: Number(t?.dominance_pct ?? 0),
         signal: (t?.signal ?? null) as Signal | null,
-        daily: (daily.get(symbol) ?? null) as Signal | null,
+        daily: (daily.get(`${date}:${symbol}`) ?? null) as Signal | null,
         hoursReported: t?.hours_reported ?? 0,
         isDemo: t?.is_demo ?? false,
         hours: hours.get(symbol) ?? [],
+        recentDays,
       },
     ];
   });
@@ -164,6 +201,7 @@ export async function fetchSearch(q: string): Promise<{ date: string | null; res
         hoursReported: 0,
         isDemo: false,
         hours: [],
+        recentDays: [],
       })),
     };
   }
