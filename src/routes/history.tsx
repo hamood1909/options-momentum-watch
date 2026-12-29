@@ -27,12 +27,12 @@ export const Route = createFileRoute("/history")({
       { title: "السجل التاريخي للزخم | مراقب السوق" },
       {
         name: "description",
-        content: "راجع زخم عقود الخيارات لكل ساعة تداول والإشارة اليومية لكل سهم في الأيام السابقة.",
+        content: "راجع أقوى إشارة زخم يومية لكل سهم في الجلسات السابقة.",
       },
       { property: "og:title", content: "السجل التاريخي للزخم | مراقب السوق" },
       {
         property: "og:description",
-        content: "زخم كل ساعة تداول والإشارة اليومية لكل سهم في الأيام السابقة.",
+        content: "أقوى زخم ظهر لكل سهم خلال الجلسة اليومية.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
