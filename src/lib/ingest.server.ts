@@ -4,6 +4,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { alpacaProvider } from "./alpaca.server";
 import { LAST_SLOT, sessionClock, type Signal } from "./momentum";
+import { STOCK_UNIVERSE } from "./stock-universe";
 
 export type HourFlow = { symbol: string; calls: number; puts: number };
 
@@ -35,6 +36,12 @@ export async function runIngest(now: Date): Promise<IngestResult> {
   const { sessionDate, completedSlot: hourSlot } = clock;
 
   try {
+    // Keep the tracked universe complete without requiring a schema migration.
+    const { error: universeError } = await supabaseAdmin
+      .from("stocks")
+      .upsert([...STOCK_UNIVERSE], { onConflict: "symbol", ignoreDuplicates: true });
+    if (universeError) throw new Error(universeError.message);
+
     const { data: stocks, error: stocksError } = await supabaseAdmin
       .from("stocks")
       .select("symbol")
