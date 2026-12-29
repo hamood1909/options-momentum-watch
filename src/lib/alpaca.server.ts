@@ -4,8 +4,8 @@ import { HOUR_SLOTS } from "./momentum";
 
 const TRADING_URL = "https://paper-api.alpaca.markets/v2/options/contracts";
 const BARS_URL = "https://data.alpaca.markets/v1beta1/options/bars";
-/** Only contracts expiring within this many days are counted (keeps requests low). */
-const EXPIRY_DAYS = 14;
+/** Include several monthly/weekly expirations so symbols with less frequent cycles are not missed. */
+const EXPIRY_DAYS = 45;
 /** The free plan allows about 200 requests a minute. */
 const GAP_MS = 320;
 
@@ -31,7 +31,10 @@ export function alpacaProvider(keyId: string, secret: string): OptionsFlowProvid
       await new Promise((r) => setTimeout(r, GAP_MS));
       const res = await fetch(url, { headers });
       if (res.ok) return (await res.json()) as T;
-      if (res.status !== 429 || attempt === 3) throw new Error(`Alpaca request failed: ${res.status}`);
+      if (res.status !== 429 || attempt === 3) {
+        const detail = (await res.text()).slice(0, 240);
+        throw new Error(`Alpaca request failed: ${res.status}${detail ? ` - ${detail}` : ""}`);
+      }
       await new Promise((r) => setTimeout(r, 20_000));
     }
   }
@@ -80,6 +83,14 @@ export function alpacaProvider(keyId: string, secret: string): OptionsFlowProvid
             for (const c of page.option_contracts ?? []) types.set(c.symbol, c.type);
           },
         );
+
+        // Keep a focused diagnostic for SPCX so missing contracts and zero-volume
+        // bars can be distinguished in server logs without exposing credentials.
+        if (symbol === "SPCX") {
+          const callCount = [...types.values()].filter((type) => type === "call").length;
+          const putCount = [...types.values()].filter((type) => type === "put").length;
+          console.info(`[alpaca] SPCX contracts found: ${types.size} (calls: ${callCount}, puts: ${putCount})`);
+        }
 
         const flow: HourFlow = { symbol, calls: 0, puts: 0 };
         const contracts = [...types.keys()];
