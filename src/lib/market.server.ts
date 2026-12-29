@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
 import type { HourPoint, RecentDay, SessionDay, Signal, StockSnapshot } from "./momentum";
+import { STOCK_UNIVERSE } from "./stock-universe";
 
 type Db = SupabaseClient<Database>;
 
@@ -205,7 +206,19 @@ export async function fetchSearch(q: string): Promise<{ date: string | null; res
       .order("symbol", { ascending: true })
       .limit(20),
   ]);
-  const stocks = rows(found);
+  const databaseStocks = rows(found);
+  const databaseSymbols = new Set(databaseStocks.map((s) => s.symbol));
+  const extraStocks = STOCK_UNIVERSE.filter(
+    (s) =>
+      !databaseSymbols.has(s.symbol) &&
+      (s.symbol.toLowerCase().includes(term.toLowerCase()) ||
+        s.name.toLowerCase().includes(term.toLowerCase()) ||
+        s.name_ar.includes(term)),
+  );
+  const stocks = [
+    ...databaseStocks,
+    ...extraStocks.map((s) => ({ symbol: s.symbol, name: s.name, name_ar: s.name_ar })),
+  ];
   if (!date) {
     return {
       date: null,
@@ -225,14 +238,29 @@ export async function fetchSearch(q: string): Promise<{ date: string | null; res
       })),
     };
   }
-  return {
+  const snapshots = await buildSnapshots(
+    db,
     date,
-    results: await buildSnapshots(
-      db,
-      date,
-      stocks.map((s) => s.symbol),
-    ),
-  };
+    databaseStocks.map((s) => s.symbol),
+  );
+  const snapshotSymbols = new Set(snapshots.map((s) => s.symbol));
+  const emptySnapshots: StockSnapshot[] = extraStocks
+    .filter((s) => !snapshotSymbols.has(s.symbol))
+    .map((s) => ({
+      symbol: s.symbol,
+      name: s.name,
+      nameAr: s.name_ar,
+      calls: 0,
+      puts: 0,
+      dominancePct: 0,
+      signal: null,
+      daily: null,
+      hoursReported: 0,
+      isDemo: false,
+      hours: [],
+      recentDays: [],
+    }));
+  return { date, results: [...snapshots, ...emptySnapshots] };
 }
 
 export type HistoryDay = {
@@ -259,8 +287,21 @@ export async function fetchStockDetail(
   const stockRows = rows(
     await db.from("stocks").select("symbol, name, name_ar").eq("symbol", symbol).limit(1),
   );
-  const stock = stockRows[0];
+  const stock =
+    stockRows[0] ??
+    (() => {
+      const tracked = STOCK_UNIVERSE.find((s) => s.symbol === symbol);
+      return tracked ? { symbol: tracked.symbol, name: tracked.name, name_ar: tracked.name_ar } : null;
+    })();
   if (!stock) return null;
+  if (!stockRows[0]) {
+    return {
+      date: null,
+      snapshot: null,
+      stock: { symbol: stock.symbol, name: stock.name, nameAr: stock.name_ar },
+      days: [],
+    };
+  }
   const [totalsRes, dailyRes, hourlyRes] = await Promise.all([
     db
       .from("session_totals")
