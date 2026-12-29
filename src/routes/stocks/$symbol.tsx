@@ -17,8 +17,6 @@ import {
   dailySummary,
   formatContracts,
   formatSessionDate,
-  HOUR_SLOTS,
-  SIGNAL_META,
 } from "@/lib/momentum";
 import { cn } from "@/lib/utils";
 
@@ -116,7 +114,6 @@ function StockPage() {
   const { date: requested } = Route.useSearch();
   const { data } = useSuspenseQuery(detailQuery(symbol.toUpperCase(), requested));
   const { stock, snapshot, days, date } = data;
-  const bySlot = new Map((snapshot?.hours ?? []).map((h) => [h.slot, h]));
   const showDemo = snapshot?.isDemo || days.some((d) => d.isDemo);
 
   return (
@@ -151,43 +148,15 @@ function StockPage() {
               <p className="text-sm text-muted-foreground">
                 {snapshot.daily ? (
                   <>
-                    الإشارة اليومية:{" "}
-                    <span className="font-semibold text-foreground">
-                      {dailySummary(snapshot.daily)}
-                    </span>
+                    أقوى زخم اليوم:{" "}
+                    <span className="font-semibold text-foreground">{dailySummary(snapshot.daily)}</span>
                   </>
-                ) : snapshot.signal ? (
-                  <>الجلسة مفتوحة — {SIGNAL_META[snapshot.signal].label} حتى الآن</>
                 ) : null}
               </p>
             </div>
             <div className="mt-4">
               <FlowBar calls={snapshot.calls} puts={snapshot.puts} />
             </div>
-          </section>
-
-          <section className="rounded-2xl border bg-card p-4 sm:p-6">
-            <h2 className="text-lg font-semibold">الزخم وعدد العقود في كل ساعة</h2>
-            <p className="mt-1 text-xs text-muted-foreground">الأوقات بتوقيت نيويورك</p>
-            <ol className="mt-4 divide-y">
-              {HOUR_SLOTS.map((s) => {
-                const h = bySlot.get(s.slot);
-                return (
-                  <li
-                    key={s.slot}
-                    className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 py-3"
-                  >
-                    <span className="num text-sm text-muted-foreground">{s.label}</span>
-                    {h ? (
-                      <FlowBar calls={h.calls} puts={h.puts} compact />
-                    ) : (
-                      <span className="text-xs text-muted-foreground">لم تصل بيانات هذه الساعة</span>
-                    )}
-                    <SignalBadge signal={h?.signal ?? null} size="md" />
-                  </li>
-                );
-              })}
-            </ol>
           </section>
 
           <section className="rounded-2xl border bg-card p-4 sm:p-6">
